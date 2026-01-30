@@ -1,0 +1,254 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>My Price Locks - TownCart</title>
+    <link rel="stylesheet" href="/src/css/style.css">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+</head>
+<body class="bg-gray-50 min-h-screen">
+    <!-- Navigation -->
+    <nav class="nav">
+        <div class="nav-container">
+            <div class="nav-content">
+                <a href="/" class="nav-brand">🛒 TownCart</a>
+                <div id="nav-links" class="nav-links"></div>
+            </div>
+        </div>
+    </nav>
+
+    <!-- Main Content -->
+    <main class="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+        <!-- Header -->
+        <div class="flex items-center justify-between mb-6">
+            <div>
+                <h1 class="text-3xl font-bold text-gray-900">🔒 My Price Locks</h1>
+                <p class="text-gray-600 mt-1">Complete your orders before locks expire!</p>
+            </div>
+            <a href="/pages/user-dashboard.html" class="btn-secondary">
+                ← Back to Dashboard
+            </a>
+        </div>
+
+        <!-- Locks List -->
+        <div id="locks-list" class="space-y-4">
+            <!-- Loading -->
+            <div class="text-center py-12">
+                <div class="spinner mx-auto mb-4"></div>
+                <p class="text-gray-500">Loading your price locks...</p>
+            </div>
+        </div>
+    </main>
+
+    <!-- Order Confirmation Modal -->
+    <div id="order-modal" class="modal-overlay hidden">
+        <div class="modal-content">
+            <h3 class="text-xl font-bold mb-4">Complete Your Order</h3>
+            
+            <div id="order-summary" class="bg-gray-50 rounded-lg p-4 mb-4">
+                <!-- Summary will be populated -->
+            </div>
+
+            <form id="order-form" class="space-y-4">
+                <input type="hidden" id="lock-id">
+                
+                <div>
+                    <label class="label">Delivery Option</label>
+                    <div class="grid grid-cols-2 gap-4 mt-2">
+                        <label class="relative cursor-pointer">
+                            <input type="radio" name="delivery_type" value="pickup" class="peer sr-only" checked>
+                            <div class="border-2 border-gray-200 rounded-lg p-4 text-center peer-checked:border-primary-500 peer-checked:bg-primary-50 transition-all">
+                                <div class="text-2xl mb-1">🏪</div>
+                                <div class="font-medium">Pickup</div>
+                                <div class="text-sm text-gray-500">Get it yourself</div>
+                            </div>
+                        </label>
+                        <label class="relative cursor-pointer">
+                            <input type="radio" name="delivery_type" value="delivery" class="peer sr-only">
+                            <div class="border-2 border-gray-200 rounded-lg p-4 text-center peer-checked:border-primary-500 peer-checked:bg-primary-50 transition-all">
+                                <div class="text-2xl mb-1">🚚</div>
+                                <div class="font-medium">Delivery</div>
+                                <div class="text-sm text-gray-500">To your address</div>
+                            </div>
+                        </label>
+                    </div>
+                </div>
+
+                <div class="flex justify-end space-x-3 pt-4">
+                    <button type="button" onclick="closeOrderModal()" class="btn-secondary">
+                        Cancel
+                    </button>
+                    <button type="submit" class="btn-success">
+                        Confirm Order
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <script type="module">
+        import { requireAuth } from '/src/js/auth.js';
+        import { getMyLocks, unlockPrice, createOrder, getProductImageUrl } from '/src/js/api.js';
+        import '/src/js/main.js';
+
+        let currentLock = null;
+
+        // Check authentication
+        if (!requireAuth()) {
+            // Will redirect to login
+        } else {
+            loadLocks();
+            // Refresh every 30 seconds to update expiry times
+            setInterval(loadLocks, 30000);
+        }
+
+        async function loadLocks() {
+            const container = document.getElementById('locks-list');
+            
+            try {
+                const data = await getMyLocks();
+                
+                if (data.locks.length === 0) {
+                    container.innerHTML = `
+                        <div class="card text-center py-12">
+                            <div class="text-4xl mb-4">🔓</div>
+                            <h3 class="text-lg font-medium text-gray-900 mb-2">No active price locks</h3>
+                            <p class="text-gray-500 mb-4">Browse shops and lock prices to see them here!</p>
+                            <a href="/pages/user-dashboard.html" class="btn-primary">Start Shopping</a>
+                        </div>
+                    `;
+                    return;
+                }
+
+                container.innerHTML = data.locks.map(item => {
+                    const lock = item.lock;
+                    const product = item.product;
+                    const shop = item.shop;
+                    const timeRemaining = window.TownCart.getTimeRemaining(lock.expires_at);
+                    const isExpiring = timeRemaining.includes('s') && !timeRemaining.includes('m');
+
+                    return `
+                        <div class="card ${isExpiring ? 'border-red-300 bg-red-50' : ''}">
+                            <div class="flex flex-col md:flex-row gap-4">
+                                <!-- Product Image -->
+                                <img src="${getProductImageUrl(product?.image)}" 
+                                     alt="${product?.name || 'Product'}" 
+                                     class="w-24 h-24 object-cover rounded-lg"
+                                     onerror="this.src='https://via.placeholder.com/96x96?text=No+Image'">
+                                
+                                <!-- Lock Details -->
+                                <div class="flex-1">
+                                    <h3 class="font-semibold text-gray-900">${product?.name || 'Unknown Product'}</h3>
+                                    <p class="text-sm text-gray-500">${shop?.shop_name || 'Unknown Shop'}</p>
+                                    
+                                    <div class="mt-2 flex flex-wrap items-center gap-3">
+                                        <span class="text-xl font-bold text-green-600">
+                                            ₹${lock.locked_price}
+                                        </span>
+                                        <span class="badge-primary">
+                                            ${lock.lock_type === 'original' ? 'Original' : 
+                                              lock.lock_type === 'bargain' ? 'Bargained' : 'Discounted'}
+                                        </span>
+                                    </div>
+
+                                    <div class="mt-2 ${isExpiring ? 'text-red-600 font-medium' : 'text-gray-500'} text-sm">
+                                        ⏱️ Expires in: ${timeRemaining}
+                                    </div>
+                                </div>
+
+                                <!-- Actions -->
+                                <div class="flex flex-col gap-2">
+                                    <button onclick="openOrderModal('${lock.id}', '${product?.name}', ${lock.locked_price}, '${shop?.shop_name}')" 
+                                            class="btn-success">
+                                        Complete Order
+                                    </button>
+                                    <button onclick="handleUnlock('${product?.id}')" 
+                                            class="btn-secondary text-sm">
+                                        Release Lock
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+                    `;
+                }).join('');
+            } catch (error) {
+                container.innerHTML = `
+                    <div class="card text-center py-12">
+                        <p class="text-red-500">Failed to load locks. ${error.message}</p>
+                    </div>
+                `;
+            }
+        }
+
+        // Open order modal
+        window.openOrderModal = function(lockId, productName, price, shopName) {
+            currentLock = { lockId, productName, price, shopName };
+            document.getElementById('lock-id').value = lockId;
+            document.getElementById('order-summary').innerHTML = `
+                <div class="flex justify-between mb-2">
+                    <span class="text-gray-600">Product:</span>
+                    <span class="font-medium">${productName}</span>
+                </div>
+                <div class="flex justify-between mb-2">
+                    <span class="text-gray-600">Shop:</span>
+                    <span class="font-medium">${shopName}</span>
+                </div>
+                <div class="flex justify-between text-lg">
+                    <span class="text-gray-600">Total:</span>
+                    <span class="font-bold text-green-600">₹${price}</span>
+                </div>
+            `;
+            document.getElementById('order-modal').classList.remove('hidden');
+        };
+
+        // Close order modal
+        window.closeOrderModal = function() {
+            document.getElementById('order-modal').classList.add('hidden');
+            currentLock = null;
+        };
+
+        // Handle unlock
+        window.handleUnlock = async function(productId) {
+            if (!confirm('Are you sure you want to release this lock? You will lose the locked price.')) {
+                return;
+            }
+
+            try {
+                await unlockPrice(productId);
+                window.TownCart.showToast('Lock released', 'info');
+                await loadLocks();
+            } catch (error) {
+                window.TownCart.showToast(error.message, 'error');
+            }
+        };
+
+        // Handle order form submission
+        document.getElementById('order-form').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            
+            const lockId = document.getElementById('lock-id').value;
+            const deliveryType = document.querySelector('input[name="delivery_type"]:checked').value;
+            const submitBtn = e.target.querySelector('button[type="submit"]');
+
+            submitBtn.disabled = true;
+            submitBtn.textContent = 'Processing...';
+
+            try {
+                await createOrder(lockId, deliveryType);
+                window.TownCart.showToast('Order placed successfully!', 'success');
+                closeOrderModal();
+                
+                // Redirect to orders page
+                setTimeout(() => {
+                    window.location.href = '/pages/orders.html';
+                }, 500);
+            } catch (error) {
+                window.TownCart.showToast(error.message, 'error');
+                submitBtn.disabled = false;
+                submitBtn.textContent = 'Confirm Order';
+            }
+        });
+    </script>
+</body>
+</html>

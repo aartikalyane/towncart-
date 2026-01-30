@@ -1,0 +1,252 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Orders - TownCart</title>
+    <link rel="stylesheet" href="/src/css/style.css">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+</head>
+<body class="bg-gray-50 min-h-screen">
+    <!-- Navigation -->
+    <nav class="nav">
+        <div class="nav-container">
+            <div class="nav-content">
+                <a href="/" class="nav-brand">🛒 TownCart</a>
+                <div id="nav-links" class="nav-links"></div>
+            </div>
+        </div>
+    </nav>
+
+    <!-- Main Content -->
+    <main class="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+        <!-- Header -->
+        <div class="flex items-center justify-between mb-6">
+            <div>
+                <h1 class="text-3xl font-bold text-gray-900">Orders</h1>
+                <p id="subtitle" class="text-gray-600 mt-1">Manage your orders</p>
+            </div>
+            <a id="back-link" href="/pages/user-dashboard.html" class="btn-secondary">
+                ← Back to Dashboard
+            </a>
+        </div>
+
+        <!-- Status Filter (for shopkeepers) -->
+        <div id="status-filter" class="hidden mb-6">
+            <div class="flex flex-wrap gap-2">
+                <button onclick="filterOrders('all')" class="filter-btn active" data-status="all">All</button>
+                <button onclick="filterOrders('pending')" class="filter-btn" data-status="pending">Pending</button>
+                <button onclick="filterOrders('confirmed')" class="filter-btn" data-status="confirmed">Confirmed</button>
+                <button onclick="filterOrders('preparing')" class="filter-btn" data-status="preparing">Preparing</button>
+                <button onclick="filterOrders('ready')" class="filter-btn" data-status="ready">Ready</button>
+                <button onclick="filterOrders('completed')" class="filter-btn" data-status="completed">Completed</button>
+                <button onclick="filterOrders('cancelled')" class="filter-btn" data-status="cancelled">Cancelled</button>
+            </div>
+        </div>
+
+        <!-- Orders List -->
+        <div id="orders-list" class="space-y-4">
+            <!-- Loading -->
+            <div class="text-center py-12">
+                <div class="spinner mx-auto mb-4"></div>
+                <p class="text-gray-500">Loading orders...</p>
+            </div>
+        </div>
+    </main>
+
+    <style>
+        .filter-btn {
+            @apply px-4 py-2 rounded-lg border border-gray-300 bg-white text-gray-700 hover:bg-gray-50 transition-colors;
+        }
+        .filter-btn.active {
+            @apply bg-primary-600 text-white border-primary-600;
+        }
+    </style>
+
+    <script type="module">
+        import { requireAuth } from '/src/js/auth.js';
+        import { getCurrentUser, getOrders, updateOrderStatus, getProductImageUrl } from '/src/js/api.js';
+        import '/src/js/main.js';
+
+        let allOrders = [];
+        let isShopkeeper = false;
+
+        // Check authentication
+        if (!requireAuth()) {
+            // Will redirect to login
+        } else {
+            initPage();
+        }
+
+        async function initPage() {
+            const user = getCurrentUser();
+            isShopkeeper = user.role === 'shopkeeper';
+            
+            if (isShopkeeper) {
+                document.getElementById('subtitle').textContent = 'Manage orders for your shop';
+                document.getElementById('back-link').href = '/pages/shopkeeper-dashboard.html';
+                document.getElementById('status-filter').classList.remove('hidden');
+            }
+
+            await loadOrders();
+        }
+
+        async function loadOrders() {
+            const container = document.getElementById('orders-list');
+            
+            try {
+                const data = await getOrders();
+                allOrders = data.orders;
+                
+                if (allOrders.length === 0) {
+                    container.innerHTML = `
+                        <div class="card text-center py-12">
+                            <div class="text-4xl mb-4">📦</div>
+                            <h3 class="text-lg font-medium text-gray-900 mb-2">No orders yet</h3>
+                            <p class="text-gray-500">
+                                ${isShopkeeper ? 'Orders from customers will appear here.' : 'Start shopping to see your orders here!'}
+                            </p>
+                        </div>
+                    `;
+                    return;
+                }
+
+                renderOrders(allOrders);
+            } catch (error) {
+                container.innerHTML = `
+                    <div class="card text-center py-12">
+                        <p class="text-red-500">Failed to load orders. ${error.message}</p>
+                    </div>
+                `;
+            }
+        }
+
+        function renderOrders(orders) {
+            const container = document.getElementById('orders-list');
+
+            if (orders.length === 0) {
+                container.innerHTML = `
+                    <div class="card text-center py-12">
+                        <p class="text-gray-500">No orders match this filter.</p>
+                    </div>
+                `;
+                return;
+            }
+
+            const statusColors = {
+                'pending': 'badge-warning',
+                'confirmed': 'badge-primary',
+                'preparing': 'badge-primary',
+                'ready': 'badge-success',
+                'completed': 'badge-success',
+                'cancelled': 'badge-danger'
+            };
+
+            const statusIcons = {
+                'pending': '⏳',
+                'confirmed': '✓',
+                'preparing': '🔄',
+                'ready': '✅',
+                'completed': '🎉',
+                'cancelled': '❌'
+            };
+
+            container.innerHTML = orders.map(item => {
+                const order = item.order;
+                const product = item.product;
+                const shop = item.shop;
+
+                return `
+                    <div class="card">
+                        <div class="flex flex-col md:flex-row md:items-center gap-4">
+                            <!-- Product Image -->
+                            <img src="${getProductImageUrl(product?.image)}" 
+                                 alt="${product?.name || 'Product'}" 
+                                 class="w-20 h-20 object-cover rounded-lg"
+                                 onerror="this.src='https://via.placeholder.com/80x80?text=No+Image'">
+                            
+                            <!-- Order Details -->
+                            <div class="flex-1">
+                                <div class="flex items-start justify-between">
+                                    <div>
+                                        <h3 class="font-semibold text-gray-900">${product?.name || 'Unknown Product'}</h3>
+                                        ${isShopkeeper ? 
+                                            `<p class="text-sm text-gray-500">Customer: ${item.customer_name}</p>` :
+                                            `<p class="text-sm text-gray-500">${shop?.shop_name || 'Unknown Shop'}</p>`
+                                        }
+                                    </div>
+                                    <span class="${statusColors[order.status]} text-sm">
+                                        ${statusIcons[order.status]} ${order.status.charAt(0).toUpperCase() + order.status.slice(1)}
+                                    </span>
+                                </div>
+                                
+                                <div class="mt-2 flex flex-wrap items-center gap-4 text-sm text-gray-600">
+                                    <span class="font-medium text-gray-900">₹${order.final_price}</span>
+                                    <span>Qty: ${order.quantity}</span>
+                                    <span>${order.delivery_type === 'pickup' ? '🏪 Pickup' : '🚚 Delivery'}</span>
+                                    <span>${window.TownCart.formatDateTime(order.created_at)}</span>
+                                </div>
+                            </div>
+
+                            <!-- Actions (for shopkeepers) -->
+                            ${isShopkeeper && order.status !== 'completed' && order.status !== 'cancelled' ? `
+                                <div class="flex flex-col gap-2">
+                                    ${order.status === 'pending' ? `
+                                        <button onclick="updateStatus('${order.id}', 'confirmed')" class="btn-success text-sm">
+                                            Confirm
+                                        </button>
+                                        <button onclick="updateStatus('${order.id}', 'cancelled')" class="btn-danger text-sm">
+                                            Cancel
+                                        </button>
+                                    ` : ''}
+                                    ${order.status === 'confirmed' ? `
+                                        <button onclick="updateStatus('${order.id}', 'preparing')" class="btn-primary text-sm">
+                                            Start Preparing
+                                        </button>
+                                    ` : ''}
+                                    ${order.status === 'preparing' ? `
+                                        <button onclick="updateStatus('${order.id}', 'ready')" class="btn-success text-sm">
+                                            Mark Ready
+                                        </button>
+                                    ` : ''}
+                                    ${order.status === 'ready' ? `
+                                        <button onclick="updateStatus('${order.id}', 'completed')" class="btn-success text-sm">
+                                            Complete
+                                        </button>
+                                    ` : ''}
+                                </div>
+                            ` : ''}
+                        </div>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        // Filter orders by status
+        window.filterOrders = function(status) {
+            // Update active button
+            document.querySelectorAll('.filter-btn').forEach(btn => {
+                btn.classList.toggle('active', btn.dataset.status === status);
+            });
+
+            // Filter and render
+            const filtered = status === 'all' 
+                ? allOrders 
+                : allOrders.filter(item => item.order.status === status);
+            
+            renderOrders(filtered);
+        };
+
+        // Update order status
+        window.updateStatus = async function(orderId, status) {
+            try {
+                await updateOrderStatus(orderId, status);
+                window.TownCart.showToast(`Order ${status}`, 'success');
+                await loadOrders();
+            } catch (error) {
+                window.TownCart.showToast(error.message, 'error');
+            }
+        };
+    </script>
+</body>
+</html>

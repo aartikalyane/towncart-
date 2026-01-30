@@ -1,0 +1,224 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/* Custom styles for TownCart */
+
+@layer base {
+  body {
+    @apply bg-gray-50 text-gray-900 font-sans;
+  }
+  
+  h1, h2, h3, h4, h5, h6 {
+    @apply font-semibold;
+  }
+}
+
+@layer components {
+  /* Button styles */
+  .btn {
+    @apply px-4 py-2 rounded-lg font-medium transition-all duration-200 focus:outline-none focus:ring-2 focus:ring-offset-2 disabled:opacity-50 disabled:cursor-not-allowed;
+  }
+  
+  .btn-primary {
+    @apply btn bg-primary-600 text-white hover:bg-primary-700 focus:ring-primary-500;
+  }
+  
+  .btn-secondary {
+    @apply btn bg-gray-200 text-gray-800 hover:bg-gray-300 focus:ring-gray-400;
+  }
+  
+  .btn-success {
+    @apply btn bg-green-600 text-white hover:bg-green-700 focus:ring-green-500;
+  }
+  
+  .btn-danger {
+    @apply btn bg-red-600 text-white hover:bg-red-700 focus:ring-red-500;
+  }
+  
+  .btn-accent {
+    @apply btn bg-accent-600 text-white hover:bg-accent-700 focus:ring-accent-500;
+  }
+  
+  /* Card styles */
+  .card {
+    @apply bg-white rounded-xl shadow-md p-6 border border-gray-100;
+  }
+  
+  .card-hover {
+    @apply card hover:shadow-lg transition-shadow duration-200 cursor-pointer;
+  }
+  
+  /* Input styles */
+  .input {
+    @apply w-full px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-transparent transition-all duration-200;
+  }
+  
+  .input-error {
+    @apply input border-red-500 focus:ring-red-500;
+  }
+  
+  /* Label styles */
+  .label {
+    @apply block text-sm font-medium text-gray-700 mb-1;
+  }
+  
+  /* Badge styles */
+  .badge {
+    @apply inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium;
+  }
+  
+  .badge-primary {
+    @apply badge bg-primary-100 text-primary-800;
+  }
+  
+  .badge-success {
+    @apply badge bg-green-100 text-green-800;
+  }
+  
+  .badge-warning {
+    @apply badge bg-yellow-100 text-yellow-800;
+  }
+  
+  .badge-danger {
+    @apply badge bg-red-100 text-red-800;
+  }
+  
+  /* Domain card styles */
+  .domain-card {
+    @apply card-hover flex flex-col items-center justify-center p-8 text-center min-h-[180px];
+  }
+  
+  .domain-card-icon {
+    @apply text-4xl mb-3;
+  }
+  
+  .domain-card-title {
+    @apply text-lg font-semibold text-gray-800;
+  }
+  
+  /* Shop card styles */
+  .shop-card {
+    @apply card-hover;
+  }
+  
+  .shop-card-header {
+    @apply flex items-start justify-between mb-4;
+  }
+  
+  .shop-card-title {
+    @apply text-xl font-semibold text-gray-900;
+  }
+  
+  /* Product card styles */
+  .product-card {
+    @apply card-hover overflow-hidden;
+  }
+  
+  .product-card-image {
+    @apply w-full h-48 object-cover rounded-t-xl -mt-6 -mx-6 mb-4;
+    width: calc(100% + 3rem);
+  }
+  
+  /* Navigation styles */
+  .nav {
+    @apply bg-white shadow-sm border-b border-gray-200;
+  }
+  
+  .nav-container {
+    @apply max-w-7xl mx-auto px-4 sm:px-6 lg:px-8;
+  }
+  
+  .nav-content {
+    @apply flex justify-between items-center h-16;
+  }
+  
+  .nav-brand {
+    @apply text-2xl font-bold text-primary-600;
+  }
+  
+  .nav-links {
+    @apply flex items-center space-x-4;
+  }
+  
+  .nav-link {
+    @apply text-gray-600 hover:text-primary-600 transition-colors duration-200;
+  }
+  
+  /* Alert styles */
+  .alert {
+    @apply p-4 rounded-lg mb-4;
+  }
+  
+  .alert-success {
+    @apply alert bg-green-100 text-green-800 border border-green-200;
+  }
+  
+  .alert-error {
+    @apply alert bg-red-100 text-red-800 border border-red-200;
+  }
+  
+  .alert-warning {
+    @apply alert bg-yellow-100 text-yellow-800 border border-yellow-200;
+  }
+  
+  .alert-info {
+    @apply alert bg-blue-100 text-blue-800 border border-blue-200;
+  }
+  
+  /* Bargain box styles */
+  .bargain-box {
+    @apply border-2 border-dashed border-gray-300 rounded-lg p-4 text-center;
+  }
+  
+  .bargain-box-active {
+    @apply bargain-box border-primary-500 bg-primary-50;
+  }
+  
+  .bargain-box-success {
+    @apply bargain-box border-green-500 bg-green-50;
+  }
+  
+  .bargain-box-error {
+    @apply bargain-box border-red-500 bg-red-50;
+  }
+  
+  /* Notification badge */
+  .notification-badge {
+    @apply absolute -top-1 -right-1 bg-red-500 text-white text-xs rounded-full w-5 h-5 flex items-center justify-center;
+  }
+  
+  /* Loading spinner */
+  .spinner {
+    @apply animate-spin rounded-full h-8 w-8 border-b-2 border-primary-600;
+  }
+  
+  /* Modal styles */
+  .modal-overlay {
+    @apply fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50;
+  }
+  
+  .modal-content {
+    @apply bg-white rounded-xl shadow-xl max-w-md w-full mx-4 p-6;
+  }
+}
+
+@layer utilities {
+  /* Price styling */
+  .price {
+    @apply text-2xl font-bold text-gray-900;
+  }
+  
+  .price-original {
+    @apply text-lg text-gray-500 line-through;
+  }
+  
+  .price-discount {
+    @apply text-2xl font-bold text-green-600;
+  }
+  
+  /* Text utilities */
+  .text-balance {
+    text-wrap: balance;
+  }
+}

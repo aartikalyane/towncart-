@@ -1,0 +1,163 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Create Your Shop - TownCart</title>
+    <link rel="stylesheet" href="/src/css/style.css">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+</head>
+<body class="bg-gray-50 min-h-screen">
+    <!-- Navigation -->
+    <nav class="nav">
+        <div class="nav-container">
+            <div class="nav-content">
+                <a href="/" class="nav-brand">🛒 TownCart</a>
+                <div id="nav-links" class="nav-links"></div>
+            </div>
+        </div>
+    </nav>
+
+    <!-- Main Content -->
+    <main class="max-w-2xl mx-auto px-4 sm:px-6 lg:px-8 py-12">
+        <div class="card">
+            <div class="text-center mb-8">
+                <div class="text-5xl mb-4">🏪</div>
+                <h1 class="text-2xl font-bold text-gray-900">Create Your Shop</h1>
+                <p class="text-gray-600 mt-2">Set up your shop to start selling on TownCart</p>
+            </div>
+
+            <!-- Error Message -->
+            <div id="error-message" class="alert-error hidden"></div>
+
+            <form id="create-shop-form" class="space-y-6">
+                <div>
+                    <label for="shop-name" class="label">Shop Name</label>
+                    <input type="text" id="shop-name" name="shop_name" class="input" 
+                           placeholder="Enter your shop name" required>
+                </div>
+
+                <div>
+                    <label for="domain" class="label">Business Category</label>
+                    <select id="domain" name="domain" class="input" required>
+                        <option value="">Select a category...</option>
+                    </select>
+                    <p class="text-sm text-gray-500 mt-1">This cannot be changed later</p>
+                </div>
+
+                <div>
+                    <label for="address" class="label">Shop Address</label>
+                    <textarea id="address" name="address" class="input" rows="2"
+                              placeholder="Enter your shop address" required></textarea>
+                </div>
+
+                <div>
+                    <label for="phone" class="label">Phone Number</label>
+                    <input type="tel" id="phone" name="phone" class="input" 
+                           placeholder="Enter contact number" required>
+                </div>
+
+                <button type="submit" class="btn-primary w-full py-3">
+                    Create Shop
+                </button>
+            </form>
+        </div>
+    </main>
+
+    <script type="module">
+        import { requireAuth } from '/src/js/auth.js';
+        import { getCurrentUser, getDomains, createShop, getMyShop } from '/src/js/api.js';
+        import '/src/js/main.js';
+
+        // Check authentication
+        if (!requireAuth()) {
+            // Will redirect to login
+        } else {
+            const user = getCurrentUser();
+            if (user.role !== 'shopkeeper') {
+                window.location.href = '/pages/user-dashboard.html';
+            } else {
+                checkExistingShop();
+            }
+        }
+
+        async function checkExistingShop() {
+            try {
+                const data = await getMyShop();
+                if (data.has_shop) {
+                    window.location.href = '/pages/shopkeeper-dashboard.html';
+                    return;
+                }
+            } catch (error) {
+                // No shop exists, continue with setup
+            }
+            
+            await loadDomains();
+        }
+
+        async function loadDomains() {
+            const select = document.getElementById('domain');
+            
+            try {
+                const data = await getDomains();
+                
+                const icons = {
+                    'Grocery': '🛒',
+                    'Clothing': '👕',
+                    'Electronics': '📱',
+                    'Furniture': '🛋️',
+                    'Pharmacy': '💊',
+                    'Bakery': '🍞',
+                    'Hardware': '🔧',
+                    'Stationery': '📚',
+                    'Sports': '⚽',
+                    'Books': '📖'
+                };
+
+                data.domains.forEach(domain => {
+                    const option = document.createElement('option');
+                    option.value = domain;
+                    option.textContent = `${icons[domain] || '🏪'} ${domain}`;
+                    select.appendChild(option);
+                });
+            } catch (error) {
+                console.error('Failed to load domains:', error);
+            }
+        }
+
+        // Handle form submission
+        document.getElementById('create-shop-form').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            
+            const form = e.target;
+            const errorDiv = document.getElementById('error-message');
+            const submitBtn = form.querySelector('button[type="submit"]');
+            
+            const shopData = {
+                shop_name: form.querySelector('#shop-name').value,
+                domain: form.querySelector('#domain').value,
+                address: form.querySelector('#address').value,
+                phone: form.querySelector('#phone').value
+            };
+            
+            // Clear previous error
+            errorDiv.classList.add('hidden');
+            
+            // Disable button and show loading
+            submitBtn.disabled = true;
+            submitBtn.innerHTML = '<span class="spinner inline-block w-4 h-4 mr-2"></span> Creating shop...';
+            
+            try {
+                await createShop(shopData);
+                window.TownCart.showToast('Shop created successfully!', 'success');
+                window.location.href = '/pages/shopkeeper-dashboard.html';
+            } catch (error) {
+                errorDiv.textContent = error.message;
+                errorDiv.classList.remove('hidden');
+                submitBtn.disabled = false;
+                submitBtn.textContent = 'Create Shop';
+            }
+        });
+    </script>
+</body>
+</html>

@@ -1,0 +1,355 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Product - TownCart</title>
+    <link rel="stylesheet" href="/src/css/style.css">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+</head>
+<body class="bg-gray-50 min-h-screen">
+    <!-- Navigation -->
+    <nav class="nav">
+        <div class="nav-container">
+            <div class="nav-content">
+                <a href="/" class="nav-brand">🛒 TownCart</a>
+                <div id="nav-links" class="nav-links"></div>
+            </div>
+        </div>
+    </nav>
+
+    <!-- Main Content -->
+    <main class="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+        <!-- Breadcrumb -->
+        <nav class="mb-6">
+            <a id="back-link" href="/pages/user-dashboard.html" class="text-primary-600 hover:text-primary-700">← Back</a>
+        </nav>
+
+        <!-- Loading State -->
+        <div id="loading" class="text-center py-12">
+            <div class="spinner mx-auto mb-4"></div>
+            <p class="text-gray-500">Loading product...</p>
+        </div>
+
+        <!-- Product Content -->
+        <div id="product-content" class="hidden">
+            <div class="grid md:grid-cols-2 gap-8">
+                <!-- Product Image -->
+                <div>
+                    <img id="product-image" src="" alt="" 
+                         class="w-full rounded-xl shadow-lg"
+                         onerror="this.src='https://via.placeholder.com/400x300?text=No+Image'">
+                </div>
+
+                <!-- Product Details -->
+                <div>
+                    <h1 id="product-name" class="text-3xl font-bold text-gray-900 mb-2"></h1>
+                    <a id="shop-link" href="#" class="text-primary-600 hover:text-primary-700 mb-4 inline-block"></a>
+                    
+                    <!-- Price Display -->
+                    <div class="bg-gray-100 rounded-lg p-4 mb-6">
+                        <div class="flex items-baseline space-x-3">
+                            <span id="original-price" class="price"></span>
+                            <span id="discount-price" class="price-discount hidden"></span>
+                        </div>
+                        <p id="discount-info" class="text-sm text-green-600 mt-1 hidden"></p>
+                    </div>
+
+                    <!-- Locked Status -->
+                    <div id="locked-by-other" class="alert-warning hidden">
+                        🔒 This product is currently locked by another user. Please try again later.
+                    </div>
+
+                    <!-- My Lock Status -->
+                    <div id="my-lock-status" class="alert-success hidden">
+                        <div class="flex items-center justify-between">
+                            <div>
+                                <strong>🔒 You have locked this price!</strong>
+                                <p id="lock-price-display" class="text-sm mt-1"></p>
+                                <p id="lock-expiry" class="text-sm"></p>
+                            </div>
+                            <a href="/pages/my-locks.html" class="btn-success">
+                                Complete Order
+                            </a>
+                        </div>
+                    </div>
+
+                    <!-- Action Buttons -->
+                    <div id="action-buttons" class="space-y-4">
+                        <!-- Accept Original Price -->
+                        <button id="btn-accept" onclick="handleAcceptPrice()" class="btn-primary w-full py-3">
+                            Accept Price (₹<span id="accept-price-value"></span>)
+                        </button>
+
+                        <!-- Bargain Section -->
+                        <div id="bargain-section" class="border-2 border-gray-200 rounded-lg p-4">
+                            <h3 class="font-semibold mb-3">💰 Bargain for a Better Price</h3>
+                            <p id="bargain-hint" class="text-sm text-gray-500 mb-3"></p>
+                            
+                            <!-- Bargain Attempts -->
+                            <div id="bargain-attempts" class="space-y-2 mb-4">
+                                <!-- Attempt inputs will be generated here -->
+                            </div>
+                            
+                            <div id="bargain-input-area" class="flex space-x-2">
+                                <input type="number" id="bargain-input" class="input flex-1" 
+                                       placeholder="Enter your price" step="0.01" min="0">
+                                <button id="btn-bargain" onclick="handleBargain()" class="btn-accent">
+                                    Submit Offer
+                                </button>
+                            </div>
+                            
+                            <!-- Bargain Success -->
+                            <div id="bargain-success" class="hidden mt-4 p-3 bg-green-50 border border-green-200 rounded-lg">
+                                <p class="text-green-700 font-medium">✓ Price accepted!</p>
+                                <p id="success-price" class="text-green-600"></p>
+                                <button id="btn-lock-bargain" onclick="handleLockPrice('bargain')" 
+                                        class="btn-success w-full mt-2">
+                                    🔒 Lock This Price
+                                </button>
+                            </div>
+                        </div>
+
+                        <!-- Discount Section -->
+                        <div id="discount-section" class="border-2 border-gray-200 rounded-lg p-4 hidden">
+                            <h3 class="font-semibold mb-3">🎁 Discount Available</h3>
+                            <p class="text-sm text-gray-500 mb-3">
+                                Bargaining attempts exhausted. You can use the automatic discount instead.
+                            </p>
+                            <div class="bg-green-50 p-3 rounded-lg mb-3">
+                                <span class="text-green-700 font-medium" id="discount-amount"></span>
+                                <p id="final-discount-price" class="text-2xl font-bold text-green-600"></p>
+                            </div>
+                            <button id="btn-lock-discount" onclick="handleLockPrice('discount')" class="btn-success w-full">
+                                🔒 Lock Discounted Price
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </main>
+
+    <script type="module">
+        import { requireAuth } from '/src/js/auth.js';
+        import { getProduct, getBargainStatus, submitBargainAttempt, lockPrice, getProductImageUrl } from '/src/js/api.js';
+        import '/src/js/main.js';
+
+        let productData = null;
+        let bargainStatus = null;
+        let shopData = null;
+
+        // Check authentication
+        if (!requireAuth()) {
+            // Will redirect to login
+        } else {
+            initPage();
+        }
+
+        async function initPage() {
+            const urlParams = new URLSearchParams(window.location.search);
+            const productId = urlParams.get('id');
+
+            if (!productId) {
+                window.location.href = '/pages/user-dashboard.html';
+                return;
+            }
+
+            await loadProduct(productId);
+        }
+
+        async function loadProduct(productId) {
+            try {
+                // Get product and bargain status
+                const [productResult, statusResult] = await Promise.all([
+                    getProduct(productId),
+                    getBargainStatus(productId)
+                ]);
+
+                productData = productResult.product;
+                shopData = productResult.shop;
+                bargainStatus = statusResult;
+
+                document.title = `${productData.name} - TownCart`;
+                document.getElementById('loading').classList.add('hidden');
+                document.getElementById('product-content').classList.remove('hidden');
+
+                // Update product info
+                document.getElementById('product-image').src = getProductImageUrl(productData.image);
+                document.getElementById('product-image').alt = productData.name;
+                document.getElementById('product-name').textContent = productData.name;
+                document.getElementById('shop-link').textContent = `🏪 ${shopData.shop_name}`;
+                document.getElementById('shop-link').href = `/pages/shop.html?id=${shopData.id}`;
+                document.getElementById('back-link').href = `/pages/shop.html?id=${shopData.id}`;
+                document.getElementById('original-price').textContent = `₹${productData.original_price}`;
+                document.getElementById('accept-price-value').textContent = productData.original_price;
+
+                // Update UI based on bargain status
+                updateUI();
+            } catch (error) {
+                document.getElementById('loading').innerHTML = `
+                    <p class="text-red-500">Failed to load product. ${error.message}</p>
+                `;
+            }
+        }
+
+        function updateUI() {
+            const actions = bargainStatus.actions;
+            const status = bargainStatus.bargain_status;
+
+            // Check if locked by another user
+            if (bargainStatus.is_locked_by_other) {
+                document.getElementById('locked-by-other').classList.remove('hidden');
+                document.getElementById('action-buttons').classList.add('hidden');
+                return;
+            }
+
+            // Check if I have a lock
+            if (bargainStatus.is_locked_by_me && bargainStatus.my_lock) {
+                document.getElementById('my-lock-status').classList.remove('hidden');
+                document.getElementById('lock-price-display').textContent = 
+                    `Locked at ₹${bargainStatus.my_lock.locked_price} (${bargainStatus.my_lock.lock_type})`;
+                document.getElementById('lock-expiry').textContent = 
+                    `Expires: ${window.TownCart.formatDateTime(bargainStatus.my_lock.expires_at)}`;
+                document.getElementById('action-buttons').classList.add('hidden');
+                return;
+            }
+
+            // Update bargain section
+            const bargainSection = document.getElementById('bargain-section');
+            const bargainHint = document.getElementById('bargain-hint');
+            
+            if (actions.can_bargain) {
+                bargainSection.classList.remove('hidden', 'opacity-50');
+                bargainHint.textContent = 
+                    `${status.attempts_remaining} attempt(s) remaining. Enter a price you'd like to pay.`;
+                
+                // Show attempt history
+                renderAttemptHistory();
+            } else if (status.state === 'success') {
+                bargainSection.classList.remove('hidden');
+                document.getElementById('bargain-input-area').classList.add('hidden');
+                document.getElementById('bargain-success').classList.remove('hidden');
+                document.getElementById('success-price').textContent = 
+                    `Your accepted price: ₹${status.successful_price}`;
+            } else {
+                bargainSection.classList.add('hidden');
+            }
+
+            // Update discount section
+            const discountSection = document.getElementById('discount-section');
+            if (actions.can_use_discount || status.state === 'exhausted') {
+                discountSection.classList.remove('hidden');
+                document.getElementById('discount-amount').textContent = 
+                    `${productData.discount_percent}% OFF`;
+                document.getElementById('final-discount-price').textContent = 
+                    `₹${bargainStatus.discount_price}`;
+                
+                // Hide bargain section if exhausted
+                if (status.state === 'exhausted') {
+                    bargainSection.classList.add('hidden');
+                }
+            }
+
+            // Disable accept button if needed
+            document.getElementById('btn-accept').disabled = !actions.can_accept_original;
+        }
+
+        function renderAttemptHistory() {
+            const container = document.getElementById('bargain-attempts');
+            const attempts = bargainStatus.bargain_status.attempts_made || [];
+            
+            if (attempts.length === 0) {
+                container.innerHTML = '';
+                return;
+            }
+
+            container.innerHTML = attempts.map((attempt, index) => `
+                <div class="flex items-center justify-between p-2 rounded ${attempt.is_valid ? 'bg-green-50' : 'bg-red-50'}">
+                    <span>Attempt ${index + 1}: ₹${attempt.price}</span>
+                    <span class="${attempt.is_valid ? 'text-green-600' : 'text-red-600'}">
+                        ${attempt.is_valid ? '✓ Accepted' : '✗ Rejected'}
+                    </span>
+                </div>
+            `).join('');
+        }
+
+        // Handle accept original price
+        window.handleAcceptPrice = async function() {
+            const btn = document.getElementById('btn-accept');
+            btn.disabled = true;
+            btn.textContent = 'Processing...';
+
+            try {
+                await lockPrice(productData.id, 'original');
+                window.TownCart.showToast('Price locked successfully!', 'success');
+                
+                // Reload to update UI
+                setTimeout(() => window.location.reload(), 500);
+            } catch (error) {
+                window.TownCart.showToast(error.message, 'error');
+                btn.disabled = false;
+                btn.textContent = `Accept Price (₹${productData.original_price})`;
+            }
+        };
+
+        // Handle bargain attempt
+        window.handleBargain = async function() {
+            const input = document.getElementById('bargain-input');
+            const btn = document.getElementById('btn-bargain');
+            const offeredPrice = parseFloat(input.value);
+
+            if (!offeredPrice || offeredPrice <= 0) {
+                window.TownCart.showToast('Please enter a valid price', 'error');
+                return;
+            }
+
+            btn.disabled = true;
+            btn.textContent = 'Submitting...';
+
+            try {
+                const result = await submitBargainAttempt(productData.id, offeredPrice);
+                
+                if (result.is_valid) {
+                    window.TownCart.showToast('Your price was accepted!', 'success');
+                } else {
+                    window.TownCart.showToast(result.message, 'warning');
+                }
+
+                // Reload bargain status
+                bargainStatus = await getBargainStatus(productData.id);
+                updateUI();
+                input.value = '';
+            } catch (error) {
+                window.TownCart.showToast(error.message, 'error');
+            } finally {
+                btn.disabled = false;
+                btn.textContent = 'Submit Offer';
+            }
+        };
+
+        // Handle lock price
+        window.handleLockPrice = async function(lockType) {
+            const btnId = lockType === 'bargain' ? 'btn-lock-bargain' : 'btn-lock-discount';
+            const btn = document.getElementById(btnId);
+            
+            btn.disabled = true;
+            btn.textContent = 'Locking...';
+
+            try {
+                await lockPrice(productData.id, lockType);
+                window.TownCart.showToast('Price locked successfully!', 'success');
+                
+                // Redirect to my locks
+                setTimeout(() => {
+                    window.location.href = '/pages/my-locks.html';
+                }, 500);
+            } catch (error) {
+                window.TownCart.showToast(error.message, 'error');
+                btn.disabled = false;
+                btn.textContent = '🔒 Lock This Price';
+            }
+        };
+    </script>
+</body>
+</html>

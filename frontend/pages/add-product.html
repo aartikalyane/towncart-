@@ -1,0 +1,288 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Add Product - TownCart</title>
+    <link rel="stylesheet" href="/src/css/style.css">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+</head>
+<body class="bg-gray-50 min-h-screen">
+    <!-- Navigation -->
+    <nav class="nav">
+        <div class="nav-container">
+            <div class="nav-content">
+                <a href="/" class="nav-brand">🛒 TownCart</a>
+                <div id="nav-links" class="nav-links"></div>
+            </div>
+        </div>
+    </nav>
+
+    <!-- Main Content -->
+    <main class="max-w-2xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+        <!-- Breadcrumb -->
+        <nav class="mb-6">
+            <a href="/pages/shopkeeper-dashboard.html" class="text-primary-600 hover:text-primary-700">← Back to Dashboard</a>
+        </nav>
+
+        <div class="card">
+            <div class="mb-6">
+                <h1 id="page-title" class="text-2xl font-bold text-gray-900">Add New Product</h1>
+                <p class="text-gray-600 mt-1">Fill in the product details below</p>
+            </div>
+
+            <!-- Error Message -->
+            <div id="error-message" class="alert-error hidden"></div>
+
+            <form id="product-form" class="space-y-6" enctype="multipart/form-data">
+                <!-- Product Name -->
+                <div>
+                    <label for="name" class="label">Product Name</label>
+                    <input type="text" id="name" name="name" class="input" 
+                           placeholder="Enter product name" required>
+                </div>
+
+                <!-- Product Image -->
+                <div>
+                    <label for="image" class="label">Product Image</label>
+                    <div class="mt-1 flex items-center space-x-4">
+                        <img id="image-preview" src="https://via.placeholder.com/120x120?text=Preview" 
+                             alt="Preview" class="w-24 h-24 object-cover rounded-lg border border-gray-200">
+                        <div class="flex-1">
+                            <input type="file" id="image" name="image" accept="image/*"
+                                   class="input" onchange="previewImage(event)">
+                            <p class="text-sm text-gray-500 mt-1">PNG, JPG, GIF up to 16MB</p>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Original Price -->
+                <div>
+                    <label for="original_price" class="label">Original Price (₹)</label>
+                    <input type="number" id="original_price" name="original_price" class="input" 
+                           placeholder="e.g., 1000" step="0.01" min="0" required>
+                </div>
+
+                <!-- Bargain Price Range -->
+                <div class="bg-gray-50 rounded-lg p-4 border border-gray-200">
+                    <h3 class="font-medium mb-3">💰 Bargaining Settings</h3>
+                    
+                    <div class="grid grid-cols-2 gap-4 mb-4">
+                        <div>
+                            <label for="bargain_min" class="label">Minimum Acceptable Price (₹)</label>
+                            <input type="number" id="bargain_min" name="bargain_min" class="input" 
+                                   placeholder="e.g., 800" step="0.01" min="0" required>
+                            <p class="text-xs text-gray-500 mt-1">Lowest price you'll accept</p>
+                        </div>
+                        <div>
+                            <label for="bargain_max" class="label">Maximum Acceptable Price (₹)</label>
+                            <input type="number" id="bargain_max" name="bargain_max" class="input" 
+                                   placeholder="e.g., 950" step="0.01" min="0" required>
+                            <p class="text-xs text-gray-500 mt-1">Highest accepted bargain price</p>
+                        </div>
+                    </div>
+
+                    <div class="grid grid-cols-2 gap-4">
+                        <div>
+                            <label for="max_attempts" class="label">Max Bargaining Attempts</label>
+                            <select id="max_attempts" name="max_attempts" class="input">
+                                <option value="1">1 attempt</option>
+                                <option value="2">2 attempts</option>
+                                <option value="3" selected>3 attempts</option>
+                                <option value="4">4 attempts</option>
+                                <option value="5">5 attempts</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label for="discount_percent" class="label">Fallback Discount (%)</label>
+                            <input type="number" id="discount_percent" name="discount_percent" class="input" 
+                                   placeholder="e.g., 5" step="0.1" min="0" max="100" value="5">
+                            <p class="text-xs text-gray-500 mt-1">Applied if bargaining fails</p>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Price Summary Preview -->
+                <div id="price-preview" class="bg-blue-50 rounded-lg p-4 border border-blue-200 hidden">
+                    <h3 class="font-medium text-blue-800 mb-2">📊 Price Preview</h3>
+                    <div class="text-sm text-blue-700 space-y-1">
+                        <p>Original: ₹<span id="preview-original">0</span></p>
+                        <p>Bargain Range: ₹<span id="preview-min">0</span> - ₹<span id="preview-max">0</span></p>
+                        <p>Discount Price: ₹<span id="preview-discount">0</span> (<span id="preview-discount-pct">0</span>% off)</p>
+                    </div>
+                </div>
+
+                <div class="flex space-x-4">
+                    <a href="/pages/shopkeeper-dashboard.html" class="btn-secondary flex-1 text-center">
+                        Cancel
+                    </a>
+                    <button type="submit" class="btn-primary flex-1">
+                        Save Product
+                    </button>
+                </div>
+            </form>
+        </div>
+    </main>
+
+    <script type="module">
+        import { requireAuth } from '/src/js/auth.js';
+        import { getCurrentUser, createProduct, updateProduct, getProduct, getMyShop } from '/src/js/api.js';
+        import '/src/js/main.js';
+
+        let isEditMode = false;
+        let productId = null;
+
+        // Check authentication
+        if (!requireAuth()) {
+            // Will redirect to login
+        } else {
+            const user = getCurrentUser();
+            if (user.role !== 'shopkeeper') {
+                window.location.href = '/pages/user-dashboard.html';
+            } else {
+                initPage();
+            }
+        }
+
+        async function initPage() {
+            // Check for edit mode
+            const urlParams = new URLSearchParams(window.location.search);
+            productId = urlParams.get('edit');
+
+            if (productId) {
+                isEditMode = true;
+                document.getElementById('page-title').textContent = 'Edit Product';
+                await loadProduct(productId);
+            }
+
+            // Set up price preview listeners
+            setupPricePreview();
+        }
+
+        async function loadProduct(id) {
+            try {
+                const data = await getProduct(id);
+                const product = data.product;
+
+                document.getElementById('name').value = product.name;
+                document.getElementById('original_price').value = product.original_price;
+                document.getElementById('bargain_min').value = product.bargain_min;
+                document.getElementById('bargain_max').value = product.bargain_max;
+                document.getElementById('max_attempts').value = product.max_attempts;
+                document.getElementById('discount_percent').value = product.discount_percent;
+
+                if (product.image) {
+                    document.getElementById('image-preview').src = `/api/products/image/${product.image}`;
+                }
+
+                updatePricePreview();
+            } catch (error) {
+                window.TownCart.showToast('Failed to load product', 'error');
+            }
+        }
+
+        function setupPricePreview() {
+            const fields = ['original_price', 'bargain_min', 'bargain_max', 'discount_percent'];
+            fields.forEach(field => {
+                document.getElementById(field).addEventListener('input', updatePricePreview);
+            });
+        }
+
+        function updatePricePreview() {
+            const original = parseFloat(document.getElementById('original_price').value) || 0;
+            const min = parseFloat(document.getElementById('bargain_min').value) || 0;
+            const max = parseFloat(document.getElementById('bargain_max').value) || 0;
+            const discountPct = parseFloat(document.getElementById('discount_percent').value) || 0;
+            const discountPrice = original * (1 - discountPct / 100);
+
+            document.getElementById('preview-original').textContent = original.toFixed(2);
+            document.getElementById('preview-min').textContent = min.toFixed(2);
+            document.getElementById('preview-max').textContent = max.toFixed(2);
+            document.getElementById('preview-discount').textContent = discountPrice.toFixed(2);
+            document.getElementById('preview-discount-pct').textContent = discountPct;
+
+            if (original > 0) {
+                document.getElementById('price-preview').classList.remove('hidden');
+            }
+        }
+
+        // Image preview
+        window.previewImage = function(event) {
+            const file = event.target.files[0];
+            if (file) {
+                const reader = new FileReader();
+                reader.onload = function(e) {
+                    document.getElementById('image-preview').src = e.target.result;
+                };
+                reader.readAsDataURL(file);
+            }
+        };
+
+        // Handle form submission
+        document.getElementById('product-form').addEventListener('submit', async (e) => {
+            e.preventDefault();
+
+            const form = e.target;
+            const errorDiv = document.getElementById('error-message');
+            const submitBtn = form.querySelector('button[type="submit"]');
+
+            // Validate price ranges
+            const original = parseFloat(form.querySelector('#original_price').value);
+            const min = parseFloat(form.querySelector('#bargain_min').value);
+            const max = parseFloat(form.querySelector('#bargain_max').value);
+
+            if (min > max) {
+                errorDiv.textContent = 'Minimum bargain price cannot be greater than maximum';
+                errorDiv.classList.remove('hidden');
+                return;
+            }
+
+            if (max > original) {
+                errorDiv.textContent = 'Maximum bargain price cannot be greater than original price';
+                errorDiv.classList.remove('hidden');
+                return;
+            }
+
+            // Create FormData
+            const formData = new FormData();
+            formData.append('name', form.querySelector('#name').value);
+            formData.append('original_price', original);
+            formData.append('bargain_min', min);
+            formData.append('bargain_max', max);
+            formData.append('max_attempts', form.querySelector('#max_attempts').value);
+            formData.append('discount_percent', form.querySelector('#discount_percent').value);
+
+            const imageFile = form.querySelector('#image').files[0];
+            if (imageFile) {
+                formData.append('image', imageFile);
+            }
+
+            // Clear previous error
+            errorDiv.classList.add('hidden');
+
+            // Disable button and show loading
+            submitBtn.disabled = true;
+            submitBtn.textContent = isEditMode ? 'Updating...' : 'Creating...';
+
+            try {
+                if (isEditMode) {
+                    await updateProduct(productId, formData);
+                    window.TownCart.showToast('Product updated successfully!', 'success');
+                } else {
+                    await createProduct(formData);
+                    window.TownCart.showToast('Product created successfully!', 'success');
+                }
+                
+                setTimeout(() => {
+                    window.location.href = '/pages/shopkeeper-dashboard.html';
+                }, 500);
+            } catch (error) {
+                errorDiv.textContent = error.message;
+                errorDiv.classList.remove('hidden');
+                submitBtn.disabled = false;
+                submitBtn.textContent = 'Save Product';
+            }
+        });
+    </script>
+</body>
+</html>

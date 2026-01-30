@@ -1,0 +1,200 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Dashboard - TownCart</title>
+    <link rel="stylesheet" href="/src/css/style.css">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+</head>
+<body class="bg-gray-50 min-h-screen">
+    <!-- Navigation -->
+    <nav class="nav">
+        <div class="nav-container">
+            <div class="nav-content">
+                <a href="/" class="nav-brand">🛒 TownCart</a>
+                <div id="nav-links" class="nav-links"></div>
+            </div>
+        </div>
+    </nav>
+
+    <!-- Main Content -->
+    <main class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+        <!-- Welcome Section -->
+        <div class="mb-8">
+            <h1 class="text-3xl font-bold text-gray-900">Welcome, <span id="user-name">User</span>!</h1>
+            <p class="text-gray-600 mt-2">What would you like to shop for today?</p>
+        </div>
+
+        <!-- Quick Actions -->
+        <div class="grid grid-cols-2 md:grid-cols-4 gap-4 mb-8">
+            <a href="/pages/my-locks.html" class="card-hover flex items-center p-4">
+                <span class="text-2xl mr-3">🔒</span>
+                <div>
+                    <div class="font-medium">My Locks</div>
+                    <div class="text-sm text-gray-500">View locked prices</div>
+                </div>
+            </a>
+            <a href="/pages/orders.html" class="card-hover flex items-center p-4">
+                <span class="text-2xl mr-3">📦</span>
+                <div>
+                    <div class="font-medium">My Orders</div>
+                    <div class="text-sm text-gray-500">Track orders</div>
+                </div>
+            </a>
+            <a href="#followed-shops" class="card-hover flex items-center p-4">
+                <span class="text-2xl mr-3">⭐</span>
+                <div>
+                    <div class="font-medium">Following</div>
+                    <div class="text-sm text-gray-500">Favorite shops</div>
+                </div>
+            </a>
+            <a href="/pages/notifications.html" class="card-hover flex items-center p-4">
+                <span class="text-2xl mr-3">🔔</span>
+                <div>
+                    <div class="font-medium">Notifications</div>
+                    <div class="text-sm text-gray-500">Updates & offers</div>
+                </div>
+            </a>
+        </div>
+
+        <!-- Domain Cards -->
+        <section class="mb-12">
+            <h2 class="text-2xl font-bold text-gray-900 mb-6">Browse by Category</h2>
+            <div id="domains-grid" class="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-4">
+                <!-- Domains will be loaded here -->
+                <div class="col-span-full text-center py-12">
+                    <div class="spinner mx-auto mb-4"></div>
+                    <p class="text-gray-500">Loading categories...</p>
+                </div>
+            </div>
+        </section>
+
+        <!-- Followed Shops -->
+        <section id="followed-shops">
+            <h2 class="text-2xl font-bold text-gray-900 mb-6">Shops You Follow</h2>
+            <div id="followed-shops-grid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+                <!-- Followed shops will be loaded here -->
+                <div class="col-span-full text-center py-12">
+                    <div class="spinner mx-auto mb-4"></div>
+                    <p class="text-gray-500">Loading followed shops...</p>
+                </div>
+            </div>
+        </section>
+    </main>
+
+    <script type="module">
+        import { requireAuth } from '/src/js/auth.js';
+        import { getCurrentUser, getDomains, getFollowedShops } from '/src/js/api.js';
+        import '/src/js/main.js';
+
+        // Check authentication
+        if (!requireAuth()) {
+            // Will redirect to login
+        } else {
+            initDashboard();
+        }
+
+        async function initDashboard() {
+            // Set user name
+            const user = getCurrentUser();
+            document.getElementById('user-name').textContent = user.name;
+
+            // Load domains
+            await loadDomains();
+            
+            // Load followed shops
+            await loadFollowedShops();
+        }
+
+        async function loadDomains() {
+            const grid = document.getElementById('domains-grid');
+            
+            try {
+                const data = await getDomains();
+                
+                const icons = {
+                    'Grocery': '🛒',
+                    'Clothing': '👕',
+                    'Electronics': '📱',
+                    'Furniture': '🛋️',
+                    'Pharmacy': '💊',
+                    'Bakery': '🍞',
+                    'Hardware': '🔧',
+                    'Stationery': '📚',
+                    'Sports': '⚽',
+                    'Books': '📖'
+                };
+
+                grid.innerHTML = data.domains.map(domain => `
+                    <a href="/pages/shop.html?domain=${encodeURIComponent(domain)}" class="domain-card">
+                        <div class="domain-card-icon">${icons[domain] || '🏪'}</div>
+                        <div class="domain-card-title">${domain}</div>
+                    </a>
+                `).join('');
+            } catch (error) {
+                grid.innerHTML = `
+                    <div class="col-span-full text-center py-12">
+                        <p class="text-red-500">Failed to load categories. Please refresh the page.</p>
+                    </div>
+                `;
+            }
+        }
+
+        async function loadFollowedShops() {
+            const grid = document.getElementById('followed-shops-grid');
+            
+            try {
+                const data = await getFollowedShops();
+                
+                if (data.shops.length === 0) {
+                    grid.innerHTML = `
+                        <div class="col-span-full text-center py-12 bg-white rounded-xl border border-gray-200">
+                            <div class="text-4xl mb-4">⭐</div>
+                            <h3 class="text-lg font-medium text-gray-900 mb-2">No shops followed yet</h3>
+                            <p class="text-gray-500">Browse categories above and follow shops to see them here!</p>
+                        </div>
+                    `;
+                    return;
+                }
+
+                const icons = {
+                    'Grocery': '🛒',
+                    'Clothing': '👕',
+                    'Electronics': '📱',
+                    'Furniture': '🛋️',
+                    'Pharmacy': '💊',
+                    'Bakery': '🍞',
+                    'Hardware': '🔧',
+                    'Stationery': '📚',
+                    'Sports': '⚽',
+                    'Books': '📖'
+                };
+
+                grid.innerHTML = data.shops.map(shop => `
+                    <a href="/pages/shop.html?id=${shop.id}" class="shop-card">
+                        <div class="shop-card-header">
+                            <div>
+                                <h3 class="shop-card-title">${shop.shop_name}</h3>
+                                <span class="badge-primary">${icons[shop.domain] || '🏪'} ${shop.domain}</span>
+                            </div>
+                        </div>
+                        <p class="text-gray-600 text-sm mb-3">${shop.address}</p>
+                        <div class="flex items-center text-sm text-gray-500">
+                            <span>📞 ${shop.phone}</span>
+                            <span class="mx-2">•</span>
+                            <span>👥 ${shop.followers_count} followers</span>
+                        </div>
+                    </a>
+                `).join('');
+            } catch (error) {
+                grid.innerHTML = `
+                    <div class="col-span-full text-center py-12">
+                        <p class="text-red-500">Failed to load followed shops.</p>
+                    </div>
+                `;
+            }
+        }
+    </script>
+</body>
+</html>

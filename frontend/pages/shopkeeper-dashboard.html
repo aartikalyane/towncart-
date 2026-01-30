@@ -1,0 +1,263 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Shopkeeper Dashboard - TownCart</title>
+    <link rel="stylesheet" href="/src/css/style.css">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+</head>
+<body class="bg-gray-50 min-h-screen">
+    <!-- Navigation -->
+    <nav class="nav">
+        <div class="nav-container">
+            <div class="nav-content">
+                <a href="/" class="nav-brand">🛒 TownCart</a>
+                <div id="nav-links" class="nav-links"></div>
+            </div>
+        </div>
+    </nav>
+
+    <!-- Main Content -->
+    <main class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+        <!-- Shop Header -->
+        <div id="shop-header" class="card mb-8">
+            <div class="flex flex-col md:flex-row md:items-center md:justify-between">
+                <div>
+                    <h1 id="shop-name" class="text-3xl font-bold text-gray-900">Loading...</h1>
+                    <p id="shop-domain" class="text-gray-600 mt-1"></p>
+                </div>
+                <div class="mt-4 md:mt-0 flex items-center space-x-4">
+                    <div class="text-center">
+                        <div id="followers-count" class="text-2xl font-bold text-primary-600">0</div>
+                        <div class="text-sm text-gray-500">Followers</div>
+                    </div>
+                    <div class="text-center">
+                        <div id="products-count" class="text-2xl font-bold text-primary-600">0</div>
+                        <div class="text-sm text-gray-500">Products</div>
+                    </div>
+                </div>
+            </div>
+            <div class="mt-4 pt-4 border-t border-gray-200">
+                <p id="shop-address" class="text-gray-600"></p>
+                <p id="shop-phone" class="text-gray-600"></p>
+            </div>
+        </div>
+
+        <!-- Quick Actions -->
+        <div class="grid grid-cols-2 md:grid-cols-4 gap-4 mb-8">
+            <a href="/pages/add-product.html" class="card-hover flex items-center p-4 bg-primary-50 border-primary-200">
+                <span class="text-2xl mr-3">➕</span>
+                <div>
+                    <div class="font-medium text-primary-700">Add Product</div>
+                    <div class="text-sm text-primary-500">List new item</div>
+                </div>
+            </a>
+            <a href="/pages/orders.html" class="card-hover flex items-center p-4">
+                <span class="text-2xl mr-3">📦</span>
+                <div>
+                    <div class="font-medium">Orders</div>
+                    <div class="text-sm text-gray-500">Manage orders</div>
+                </div>
+            </a>
+            <button onclick="openNotificationModal()" class="card-hover flex items-center p-4 text-left">
+                <span class="text-2xl mr-3">📢</span>
+                <div>
+                    <div class="font-medium">Send Notification</div>
+                    <div class="text-sm text-gray-500">Alert followers</div>
+                </div>
+            </button>
+            <a href="/pages/notifications.html" class="card-hover flex items-center p-4">
+                <span class="text-2xl mr-3">📊</span>
+                <div>
+                    <div class="font-medium">Activity</div>
+                    <div class="text-sm text-gray-500">View history</div>
+                </div>
+            </a>
+        </div>
+
+        <!-- Products Section -->
+        <section>
+            <div class="flex items-center justify-between mb-6">
+                <h2 class="text-2xl font-bold text-gray-900">Your Products</h2>
+                <a href="/pages/add-product.html" class="btn-primary">
+                    + Add Product
+                </a>
+            </div>
+            <div id="products-grid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+                <!-- Products will be loaded here -->
+                <div class="col-span-full text-center py-12">
+                    <div class="spinner mx-auto mb-4"></div>
+                    <p class="text-gray-500">Loading products...</p>
+                </div>
+            </div>
+        </section>
+    </main>
+
+    <!-- Notification Modal -->
+    <div id="notification-modal" class="modal-overlay hidden">
+        <div class="modal-content">
+            <h3 class="text-xl font-bold mb-4">Send Notification to Followers</h3>
+            <form id="notification-form" class="space-y-4">
+                <div>
+                    <label class="label">Notification Type</label>
+                    <select id="notification-type" class="input">
+                        <option value="new_product">New Product</option>
+                        <option value="discount">Discount Offer</option>
+                        <option value="bargain_offer">Bargaining Enabled</option>
+                        <option value="general">General Update</option>
+                    </select>
+                </div>
+                <div>
+                    <label class="label">Message</label>
+                    <textarea id="notification-message" class="input" rows="3" 
+                              placeholder="Write your message..." required></textarea>
+                </div>
+                <div class="flex justify-end space-x-3">
+                    <button type="button" onclick="closeNotificationModal()" class="btn-secondary">
+                        Cancel
+                    </button>
+                    <button type="submit" class="btn-primary">
+                        Send Notification
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <script type="module">
+        import { requireAuth } from '/src/js/auth.js';
+        import { getCurrentUser, getMyShop, getShopProducts, deleteProduct, sendNotification, getProductImageUrl } from '/src/js/api.js';
+        import '/src/js/main.js';
+
+        let shopData = null;
+
+        // Check authentication
+        if (!requireAuth()) {
+            // Will redirect to login
+        } else {
+            const user = getCurrentUser();
+            if (user.role !== 'shopkeeper') {
+                window.location.href = '/pages/user-dashboard.html';
+            } else {
+                initDashboard();
+            }
+        }
+
+        async function initDashboard() {
+            try {
+                const data = await getMyShop();
+                shopData = data.shop;
+                
+                // Update shop header
+                document.getElementById('shop-name').textContent = shopData.shop_name;
+                document.getElementById('shop-domain').textContent = `📍 ${shopData.domain}`;
+                document.getElementById('shop-address').textContent = `📍 ${shopData.address}`;
+                document.getElementById('shop-phone').textContent = `📞 ${shopData.phone}`;
+                document.getElementById('followers-count').textContent = shopData.followers_count;
+                
+                // Load products
+                await loadProducts();
+            } catch (error) {
+                if (error.message.includes('not created')) {
+                    window.location.href = '/pages/create-shop.html';
+                } else {
+                    document.getElementById('shop-name').textContent = 'Error loading shop';
+                }
+            }
+        }
+
+        async function loadProducts() {
+            const grid = document.getElementById('products-grid');
+            
+            try {
+                const data = await getShopProducts(shopData.id);
+                document.getElementById('products-count').textContent = data.products.length;
+                
+                if (data.products.length === 0) {
+                    grid.innerHTML = `
+                        <div class="col-span-full text-center py-12 bg-white rounded-xl border border-gray-200">
+                            <div class="text-4xl mb-4">📦</div>
+                            <h3 class="text-lg font-medium text-gray-900 mb-2">No products yet</h3>
+                            <p class="text-gray-500 mb-4">Start adding products to your shop!</p>
+                            <a href="/pages/add-product.html" class="btn-primary">Add Your First Product</a>
+                        </div>
+                    `;
+                    return;
+                }
+
+                grid.innerHTML = data.products.map(product => `
+                    <div class="product-card">
+                        <img src="${getProductImageUrl(product.image)}" 
+                             alt="${product.name}" 
+                             class="product-card-image"
+                             onerror="this.src='https://via.placeholder.com/300x200?text=No+Image'">
+                        <h3 class="text-lg font-semibold mb-2">${product.name}</h3>
+                        <div class="flex items-baseline mb-2">
+                            <span class="price">₹${product.original_price}</span>
+                        </div>
+                        <div class="text-sm text-gray-500 mb-4">
+                            <div>Bargain Range: ₹${product.bargain_min} - ₹${product.bargain_max}</div>
+                            <div>Max Attempts: ${product.max_attempts} | Discount: ${product.discount_percent}%</div>
+                        </div>
+                        ${product.is_locked ? '<span class="badge-warning">🔒 Locked</span>' : ''}
+                        <div class="flex space-x-2 mt-4">
+                            <a href="/pages/add-product.html?edit=${product.id}" class="btn-secondary flex-1 text-center">
+                                Edit
+                            </a>
+                            <button onclick="handleDeleteProduct('${product.id}')" class="btn-danger flex-1">
+                                Delete
+                            </button>
+                        </div>
+                    </div>
+                `).join('');
+            } catch (error) {
+                grid.innerHTML = `
+                    <div class="col-span-full text-center py-12">
+                        <p class="text-red-500">Failed to load products.</p>
+                    </div>
+                `;
+            }
+        }
+
+        // Delete product handler
+        window.handleDeleteProduct = async function(productId) {
+            if (!confirm('Are you sure you want to delete this product?')) return;
+            
+            try {
+                await deleteProduct(productId);
+                window.TownCart.showToast('Product deleted successfully', 'success');
+                await loadProducts();
+            } catch (error) {
+                window.TownCart.showToast(error.message, 'error');
+            }
+        };
+
+        // Notification modal functions
+        window.openNotificationModal = function() {
+            document.getElementById('notification-modal').classList.remove('hidden');
+        };
+
+        window.closeNotificationModal = function() {
+            document.getElementById('notification-modal').classList.add('hidden');
+            document.getElementById('notification-form').reset();
+        };
+
+        // Handle notification form
+        document.getElementById('notification-form').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            
+            const type = document.getElementById('notification-type').value;
+            const message = document.getElementById('notification-message').value;
+            
+            try {
+                const result = await sendNotification(type, message);
+                window.TownCart.showToast(`Notification sent to ${result.recipients_count} followers`, 'success');
+                closeNotificationModal();
+            } catch (error) {
+                window.TownCart.showToast(error.message, 'error');
+            }
+        });
+    </script>
+</body>
+</html>

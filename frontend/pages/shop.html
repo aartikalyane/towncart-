@@ -1,0 +1,307 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Shop - TownCart</title>
+    <link rel="stylesheet" href="/src/css/style.css">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+</head>
+<body class="bg-gray-50 min-h-screen">
+    <!-- Navigation -->
+    <nav class="nav">
+        <div class="nav-container">
+            <div class="nav-content">
+                <a href="/" class="nav-brand">🛒 TownCart</a>
+                <div id="nav-links" class="nav-links"></div>
+            </div>
+        </div>
+    </nav>
+
+    <!-- Main Content -->
+    <main class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+        <!-- Breadcrumb -->
+        <nav class="mb-6">
+            <a href="/pages/user-dashboard.html" class="text-primary-600 hover:text-primary-700">← Back to Dashboard</a>
+        </nav>
+
+        <!-- Page Title (for domain view) -->
+        <div id="domain-header" class="hidden mb-8">
+            <h1 id="domain-title" class="text-3xl font-bold text-gray-900"></h1>
+            <p id="domain-subtitle" class="text-gray-600 mt-2">Browse shops in this category</p>
+        </div>
+
+        <!-- Shop Header (for single shop view) -->
+        <div id="shop-header" class="card mb-8 hidden">
+            <div class="flex flex-col md:flex-row md:items-start md:justify-between">
+                <div>
+                    <h1 id="shop-name" class="text-3xl font-bold text-gray-900"></h1>
+                    <span id="shop-domain" class="badge-primary mt-2"></span>
+                    <p id="shop-address" class="text-gray-600 mt-3"></p>
+                    <p id="shop-phone" class="text-gray-600"></p>
+                </div>
+                <div class="mt-4 md:mt-0 flex items-center space-x-4">
+                    <div class="text-center">
+                        <div id="followers-count" class="text-2xl font-bold text-primary-600">0</div>
+                        <div class="text-sm text-gray-500">Followers</div>
+                    </div>
+                    <button id="follow-btn" onclick="toggleFollow()" class="btn-primary">
+                        Follow
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <!-- Shops Grid (for domain view) -->
+        <div id="shops-grid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 hidden">
+            <!-- Shops will be loaded here -->
+        </div>
+
+        <!-- Products Grid (for single shop view) -->
+        <div id="products-section" class="hidden">
+            <h2 class="text-2xl font-bold text-gray-900 mb-6">Products</h2>
+            <div id="products-grid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+                <!-- Products will be loaded here -->
+            </div>
+        </div>
+
+        <!-- Loading State -->
+        <div id="loading" class="text-center py-12">
+            <div class="spinner mx-auto mb-4"></div>
+            <p class="text-gray-500">Loading...</p>
+        </div>
+    </main>
+
+    <script type="module">
+        import { requireAuth } from '/src/js/auth.js';
+        import { getCurrentUser, getShopsByDomain, getShop, getShopProducts, followShop, unfollowShop, getProductImageUrl } from '/src/js/api.js';
+        import '/src/js/main.js';
+
+        let currentShop = null;
+        let isFollowing = false;
+
+        // Check authentication
+        if (!requireAuth()) {
+            // Will redirect to login
+        } else {
+            initPage();
+        }
+
+        async function initPage() {
+            const urlParams = new URLSearchParams(window.location.search);
+            const domain = urlParams.get('domain');
+            const shopId = urlParams.get('id');
+
+            if (shopId) {
+                await loadShop(shopId);
+            } else if (domain) {
+                await loadShopsByDomain(domain);
+            } else {
+                window.location.href = '/pages/user-dashboard.html';
+            }
+        }
+
+        async function loadShopsByDomain(domain) {
+            const icons = {
+                'Grocery': '🛒',
+                'Clothing': '👕',
+                'Electronics': '📱',
+                'Furniture': '🛋️',
+                'Pharmacy': '💊',
+                'Bakery': '🍞',
+                'Hardware': '🔧',
+                'Stationery': '📚',
+                'Sports': '⚽',
+                'Books': '📖'
+            };
+
+            document.getElementById('domain-title').textContent = `${icons[domain] || '🏪'} ${domain}`;
+            document.getElementById('domain-header').classList.remove('hidden');
+            document.title = `${domain} Shops - TownCart`;
+
+            const grid = document.getElementById('shops-grid');
+            
+            try {
+                const data = await getShopsByDomain(domain);
+                document.getElementById('loading').classList.add('hidden');
+                grid.classList.remove('hidden');
+                
+                if (data.shops.length === 0) {
+                    grid.innerHTML = `
+                        <div class="col-span-full text-center py-12 bg-white rounded-xl border border-gray-200">
+                            <div class="text-4xl mb-4">🏪</div>
+                            <h3 class="text-lg font-medium text-gray-900 mb-2">No shops in this category yet</h3>
+                            <p class="text-gray-500">Check back later or browse other categories!</p>
+                        </div>
+                    `;
+                    return;
+                }
+
+                grid.innerHTML = data.shops.map(shop => `
+                    <a href="/pages/shop.html?id=${shop.id}" class="shop-card">
+                        <div class="shop-card-header">
+                            <div>
+                                <h3 class="shop-card-title">${shop.shop_name}</h3>
+                                <span class="badge-primary">${icons[shop.domain] || '🏪'} ${shop.domain}</span>
+                            </div>
+                        </div>
+                        <p class="text-gray-600 text-sm mb-3">📍 ${shop.address}</p>
+                        <div class="flex items-center text-sm text-gray-500">
+                            <span>📞 ${shop.phone}</span>
+                            <span class="mx-2">•</span>
+                            <span>👥 ${shop.followers_count} followers</span>
+                        </div>
+                    </a>
+                `).join('');
+            } catch (error) {
+                document.getElementById('loading').classList.add('hidden');
+                grid.classList.remove('hidden');
+                grid.innerHTML = `
+                    <div class="col-span-full text-center py-12">
+                        <p class="text-red-500">Failed to load shops. ${error.message}</p>
+                    </div>
+                `;
+            }
+        }
+
+        async function loadShop(shopId) {
+            try {
+                const data = await getShop(shopId);
+                currentShop = data.shop;
+                
+                document.title = `${currentShop.shop_name} - TownCart`;
+                document.getElementById('loading').classList.add('hidden');
+                document.getElementById('shop-header').classList.remove('hidden');
+                document.getElementById('products-section').classList.remove('hidden');
+                
+                // Update shop header
+                const icons = {
+                    'Grocery': '🛒',
+                    'Clothing': '👕',
+                    'Electronics': '📱',
+                    'Furniture': '🛋️',
+                    'Pharmacy': '💊',
+                    'Bakery': '🍞',
+                    'Hardware': '🔧',
+                    'Stationery': '📚',
+                    'Sports': '⚽',
+                    'Books': '📖'
+                };
+
+                document.getElementById('shop-name').textContent = currentShop.shop_name;
+                document.getElementById('shop-domain').innerHTML = `${icons[currentShop.domain] || '🏪'} ${currentShop.domain}`;
+                document.getElementById('shop-address').textContent = `📍 ${currentShop.address}`;
+                document.getElementById('shop-phone').textContent = `📞 ${currentShop.phone}`;
+                document.getElementById('followers-count').textContent = currentShop.followers_count;
+                
+                // Check if following
+                const user = getCurrentUser();
+                isFollowing = user.followed_shops.includes(currentShop.id);
+                updateFollowButton();
+                
+                // Load products
+                await loadProducts(shopId);
+            } catch (error) {
+                document.getElementById('loading').innerHTML = `
+                    <p class="text-red-500">Failed to load shop. ${error.message}</p>
+                `;
+            }
+        }
+
+        async function loadProducts(shopId) {
+            const grid = document.getElementById('products-grid');
+            
+            try {
+                const data = await getShopProducts(shopId);
+                
+                if (data.products.length === 0) {
+                    grid.innerHTML = `
+                        <div class="col-span-full text-center py-12 bg-white rounded-xl border border-gray-200">
+                            <div class="text-4xl mb-4">📦</div>
+                            <h3 class="text-lg font-medium text-gray-900 mb-2">No products yet</h3>
+                            <p class="text-gray-500">This shop hasn't added any products yet.</p>
+                        </div>
+                    `;
+                    return;
+                }
+
+                grid.innerHTML = data.products.map(product => `
+                    <a href="/pages/product.html?id=${product.id}" class="product-card">
+                        <img src="${getProductImageUrl(product.image)}" 
+                             alt="${product.name}" 
+                             class="product-card-image"
+                             onerror="this.src='https://via.placeholder.com/300x200?text=No+Image'">
+                        <h3 class="text-lg font-semibold mb-2">${product.name}</h3>
+                        <div class="flex items-baseline mb-2">
+                            <span class="price">₹${product.original_price}</span>
+                        </div>
+                        <div class="text-sm text-gray-500">
+                            <span class="text-green-600">💰 Bargaining available</span>
+                        </div>
+                        ${product.is_locked ? '<span class="badge-warning mt-2">🔒 Currently Locked</span>' : ''}
+                    </a>
+                `).join('');
+            } catch (error) {
+                grid.innerHTML = `
+                    <div class="col-span-full text-center py-12">
+                        <p class="text-red-500">Failed to load products.</p>
+                    </div>
+                `;
+            }
+        }
+
+        function updateFollowButton() {
+            const btn = document.getElementById('follow-btn');
+            if (isFollowing) {
+                btn.textContent = 'Following ✓';
+                btn.classList.remove('btn-primary');
+                btn.classList.add('btn-secondary');
+            } else {
+                btn.textContent = 'Follow';
+                btn.classList.remove('btn-secondary');
+                btn.classList.add('btn-primary');
+            }
+        }
+
+        window.toggleFollow = async function() {
+            if (!currentShop) return;
+            
+            const btn = document.getElementById('follow-btn');
+            btn.disabled = true;
+            
+            try {
+                if (isFollowing) {
+                    await unfollowShop(currentShop.id);
+                    isFollowing = false;
+                    window.TownCart.showToast('Unfollowed shop', 'info');
+                    
+                    // Update user data
+                    const user = getCurrentUser();
+                    user.followed_shops = user.followed_shops.filter(id => id !== currentShop.id);
+                    localStorage.setItem('towncart_user', JSON.stringify(user));
+                } else {
+                    await followShop(currentShop.id);
+                    isFollowing = true;
+                    window.TownCart.showToast('Now following this shop!', 'success');
+                    
+                    // Update user data
+                    const user = getCurrentUser();
+                    user.followed_shops.push(currentShop.id);
+                    localStorage.setItem('towncart_user', JSON.stringify(user));
+                }
+                
+                // Update followers count
+                const countEl = document.getElementById('followers-count');
+                const currentCount = parseInt(countEl.textContent);
+                countEl.textContent = isFollowing ? currentCount + 1 : currentCount - 1;
+                
+                updateFollowButton();
+            } catch (error) {
+                window.TownCart.showToast(error.message, 'error');
+            } finally {
+                btn.disabled = false;
+            }
+        };
+    </script>
+</body>
+</html>

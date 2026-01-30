@@ -1,0 +1,168 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Notifications - TownCart</title>
+    <link rel="stylesheet" href="/src/css/style.css">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+</head>
+<body class="bg-gray-50 min-h-screen">
+    <!-- Navigation -->
+    <nav class="nav">
+        <div class="nav-container">
+            <div class="nav-content">
+                <a href="/" class="nav-brand">🛒 TownCart</a>
+                <div id="nav-links" class="nav-links"></div>
+            </div>
+        </div>
+    </nav>
+
+    <!-- Main Content -->
+    <main class="max-w-3xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+        <!-- Header -->
+        <div class="flex items-center justify-between mb-6">
+            <div>
+                <h1 class="text-3xl font-bold text-gray-900">Notifications</h1>
+                <p id="unread-count" class="text-gray-600 mt-1">Loading...</p>
+            </div>
+            <div class="flex items-center space-x-3">
+                <button onclick="markAllRead()" class="btn-secondary text-sm">
+                    Mark All Read
+                </button>
+                <a id="back-link" href="/pages/user-dashboard.html" class="btn-secondary">
+                    ← Back
+                </a>
+            </div>
+        </div>
+
+        <!-- Notifications List -->
+        <div id="notifications-list" class="space-y-3">
+            <!-- Loading -->
+            <div class="text-center py-12">
+                <div class="spinner mx-auto mb-4"></div>
+                <p class="text-gray-500">Loading notifications...</p>
+            </div>
+        </div>
+    </main>
+
+    <script type="module">
+        import { requireAuth } from '/src/js/auth.js';
+        import { getCurrentUser, getNotifications, markNotificationRead, markAllNotificationsRead } from '/src/js/api.js';
+        import '/src/js/main.js';
+
+        // Check authentication
+        if (!requireAuth()) {
+            // Will redirect to login
+        } else {
+            initPage();
+        }
+
+        async function initPage() {
+            const user = getCurrentUser();
+            
+            if (user.role === 'shopkeeper') {
+                document.getElementById('back-link').href = '/pages/shopkeeper-dashboard.html';
+            }
+
+            await loadNotifications();
+        }
+
+        async function loadNotifications() {
+            const container = document.getElementById('notifications-list');
+            
+            try {
+                const data = await getNotifications();
+                
+                // Count unread
+                const unreadCount = data.notifications.filter(n => !n.notification.is_read).length;
+                document.getElementById('unread-count').textContent = 
+                    unreadCount > 0 ? `${unreadCount} unread notification${unreadCount > 1 ? 's' : ''}` : 'All caught up!';
+
+                if (data.notifications.length === 0) {
+                    container.innerHTML = `
+                        <div class="card text-center py-12">
+                            <div class="text-4xl mb-4">🔔</div>
+                            <h3 class="text-lg font-medium text-gray-900 mb-2">No notifications yet</h3>
+                            <p class="text-gray-500">Follow shops to receive notifications about new products and offers!</p>
+                        </div>
+                    `;
+                    return;
+                }
+
+                const typeIcons = {
+                    'new_product': '📦',
+                    'discount': '🎁',
+                    'bargain_offer': '💰',
+                    'order_update': '📋',
+                    'general': '📢'
+                };
+
+                container.innerHTML = data.notifications.map(item => {
+                    const notification = item.notification;
+                    const shop = item.shop;
+
+                    return `
+                        <div class="card ${notification.is_read ? 'opacity-75' : 'border-l-4 border-primary-500'}" 
+                             onclick="handleNotificationClick('${notification.id}', '${shop?.id || ''}', '${item.product?.id || ''}')"
+                             style="cursor: pointer;">
+                            <div class="flex items-start gap-4">
+                                <div class="text-2xl">${typeIcons[notification.type] || '📢'}</div>
+                                <div class="flex-1">
+                                    <div class="flex items-start justify-between">
+                                        <div>
+                                            <h3 class="font-medium text-gray-900">${shop?.shop_name || 'TownCart'}</h3>
+                                            <p class="text-gray-600 mt-1">${notification.message}</p>
+                                        </div>
+                                        ${!notification.is_read ? '<span class="w-2 h-2 bg-primary-500 rounded-full"></span>' : ''}
+                                    </div>
+                                    <p class="text-sm text-gray-400 mt-2">
+                                        ${window.TownCart.formatDateTime(notification.created_at)}
+                                    </p>
+                                </div>
+                            </div>
+                        </div>
+                    `;
+                }).join('');
+            } catch (error) {
+                container.innerHTML = `
+                    <div class="card text-center py-12">
+                        <p class="text-red-500">Failed to load notifications. ${error.message}</p>
+                    </div>
+                `;
+            }
+        }
+
+        // Handle notification click
+        window.handleNotificationClick = async function(notificationId, shopId, productId) {
+            try {
+                await markNotificationRead(notificationId);
+                
+                // Navigate to relevant page
+                if (productId) {
+                    window.location.href = `/pages/product.html?id=${productId}`;
+                } else if (shopId) {
+                    window.location.href = `/pages/shop.html?id=${shopId}`;
+                } else {
+                    // Just reload to update read status
+                    await loadNotifications();
+                }
+            } catch (error) {
+                console.error('Failed to mark notification as read:', error);
+            }
+        };
+
+        // Mark all as read
+        window.markAllRead = async function() {
+            try {
+                await markAllNotificationsRead();
+                window.TownCart.showToast('All notifications marked as read', 'success');
+                await loadNotifications();
+                window.TownCart.updateNotificationBadge();
+            } catch (error) {
+                window.TownCart.showToast(error.message, 'error');
+            }
+        };
+    </script>
+</body>
+</html>
