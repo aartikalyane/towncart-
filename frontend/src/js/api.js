@@ -54,22 +54,22 @@ export function isAuthenticated() {
  */
 async function apiRequest(endpoint, options = {}) {
     const url = `${API_BASE_URL}${endpoint}`;
-    
+
     const headers = {
         ...options.headers
     };
-    
+
     // Add auth token if available
     const token = getToken();
     if (token) {
         headers['Authorization'] = `Bearer ${token}`;
     }
-    
+
     // Add content-type for JSON requests (not for FormData)
     if (!(options.body instanceof FormData)) {
         headers['Content-Type'] = 'application/json';
     }
-    
+
     let response;
     try {
         response = await fetch(url, {
@@ -78,22 +78,22 @@ async function apiRequest(endpoint, options = {}) {
         });
     } catch (error) {
         // Network error or CORS issue
-        throw new Error(`Network error: Unable to connect to the server. Please make sure the backend is running on http://localhost:5000`);
+        throw new Error(`Network error: Unable to connect to the server. Please make sure the backend is running on http://localhost:5555`);
     }
-    
+
     // Check if response is JSON
     const contentType = response.headers.get('content-type');
     if (!contentType || !contentType.includes('application/json')) {
         const text = await response.text();
         throw new Error(`Server returned non-JSON response. Status: ${response.status}. Please check if the backend API is running correctly.`);
     }
-    
+
     const data = await response.json();
-    
+
     if (!response.ok) {
         throw new Error(data.error || `API request failed with status ${response.status}`);
     }
-    
+
     return data;
 }
 
@@ -104,10 +104,10 @@ export async function register(name, email, password, role) {
         method: 'POST',
         body: JSON.stringify({ name, email, password, role })
     });
-    
+
     setToken(data.access_token);
     setCurrentUser(data.user);
-    
+
     return data;
 }
 
@@ -116,10 +116,10 @@ export async function login(email, password) {
         method: 'POST',
         body: JSON.stringify({ email, password })
     });
-    
+
     setToken(data.access_token);
     setCurrentUser(data.user);
-    
+
     return data;
 }
 
@@ -233,7 +233,7 @@ export async function submitBargainAttempt(productId, offeredPrice) {
 export async function lockPrice(productId, lockType, price = null) {
     const body = { product_id: productId, lock_type: lockType };
     if (price !== null) body.price = price;
-    
+
     return apiRequest('/bargain/lock', {
         method: 'POST',
         body: JSON.stringify(body)
@@ -283,7 +283,7 @@ export async function getOrdersByStatus(status) {
 export async function sendNotification(type, message, productId = null) {
     const body = { type, message };
     if (productId) body.product_id = productId;
-    
+
     return apiRequest('/notifications', {
         method: 'POST',
         body: JSON.stringify(body)
